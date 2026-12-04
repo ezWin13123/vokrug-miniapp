@@ -4,7 +4,14 @@ let activeStatus = "Все";
 let searchQ = "";
 let cachedOrders = [];
 let cachedProducts = [];
-let uploadedImagesB64 = [];
+let editingProductId = null;
+let formImages = [];
+let formSizeChart = [
+  { size: "S", chest: "54 см", length: "69 см", sleeve: "22 см", height: "160–170 см" },
+  { size: "M", chest: "57 см", length: "72 см", sleeve: "23 см", height: "170–178 см" },
+  { size: "L", chest: "60 см", length: "75 см", sleeve: "24 см", height: "178–186 см" },
+  { size: "XL", chest: "63 см", length: "78 см", sleeve: "25 см", height: "186–195 см" },
+];
 
 const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
 if (tg) {
@@ -199,6 +206,115 @@ function renderOrders(orders) {
   });
 }
 
+function renderChartEditor() {
+  const wrap = document.getElementById("chartEditorRows");
+  wrap.innerHTML = formSizeChart
+    .map(
+      (row, idx) => `
+      <div class="chart-edit-row">
+        <input type="text" placeholder="Размер" value="${row.size || ""}" data-idx="${idx}" data-key="size" />
+        <input type="text" placeholder="Грудь" value="${row.chest || ""}" data-idx="${idx}" data-key="chest" />
+        <input type="text" placeholder="Длина" value="${row.length || ""}" data-idx="${idx}" data-key="length" />
+        <input type="text" placeholder="Рукав" value="${row.sleeve || ""}" data-idx="${idx}" data-key="sleeve" />
+        <input type="text" placeholder="Рост" value="${row.height || ""}" data-idx="${idx}" data-key="height" />
+        <button type="button" class="btn btn-outline btn-sm del-chart-row" data-idx="${idx}">✕</button>
+      </div>`
+    )
+    .join("");
+
+  wrap.querySelectorAll("input").forEach((inp) => {
+    inp.addEventListener("input", () => {
+      const idx = Number(inp.dataset.idx);
+      formSizeChart[idx][inp.dataset.key] = inp.value;
+    });
+  });
+
+  wrap.querySelectorAll(".del-chart-row").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.dataset.idx);
+      formSizeChart.splice(idx, 1);
+      renderChartEditor();
+    });
+  });
+}
+
+function renderFormImages() {
+  const grid = document.getElementById("prodPreviewGrid");
+  grid.innerHTML = formImages
+    .map(
+      (src, idx) => `
+      <div class="preview-thumb-wrap">
+        <img src="${src}" alt="Фото" />
+        <button type="button" class="preview-thumb-del" data-idx="${idx}">✕</button>
+      </div>`
+    )
+    .join("");
+
+  grid.querySelectorAll(".preview-thumb-del").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      formImages.splice(Number(btn.dataset.idx), 1);
+      renderFormImages();
+    });
+  });
+}
+
+function resetProductForm() {
+  editingProductId = null;
+  document.getElementById("prodFormTitle").textContent = "Добавить новый товар";
+  document.getElementById("saveProdBtn").textContent = "Добавить товар в магазин";
+  document.getElementById("cancelEditBtn").style.display = "none";
+  document.getElementById("prodTitle").value = "";
+  document.getElementById("prodPrice").value = "";
+  document.getElementById("prodBadge").value = "NEW";
+  document.getElementById("prodSizes").value = "S, M, L, XL";
+  document.getElementById("prodDesc").value = "";
+  document.getElementById("prodMaterial").value = "";
+  document.getElementById("prodImages").value = "";
+  formImages = [];
+  formSizeChart = [
+    { size: "S", chest: "54 см", length: "69 см", sleeve: "22 см", height: "160–170 см" },
+    { size: "M", chest: "57 см", length: "72 см", sleeve: "23 см", height: "170–178 см" },
+    { size: "L", chest: "60 см", length: "75 см", sleeve: "24 см", height: "178–186 см" },
+    { size: "XL", chest: "63 см", length: "78 см", sleeve: "25 см", height: "186–195 см" },
+  ];
+  renderFormImages();
+  renderChartEditor();
+}
+
+function loadProductForEdit(pid) {
+  const p = cachedProducts.find((x) => x.id === pid);
+  if (!p) return;
+
+  editingProductId = p.id;
+  document.getElementById("prodFormTitle").textContent = `Редактировать: ${p.title}`;
+  document.getElementById("saveProdBtn").textContent = "Сохранить изменения";
+  document.getElementById("cancelEditBtn").style.display = "inline-flex";
+
+  document.getElementById("prodTitle").value = p.title || "";
+  document.getElementById("prodCategory").value = p.category || "Худи и кофты";
+  document.getElementById("prodPrice").value = p.price || 0;
+  document.getElementById("prodBadge").value = p.badge || "";
+  document.getElementById("prodSizes").value = (p.sizes || []).join(", ");
+  document.getElementById("prodDesc").value = p.desc || "";
+  document.getElementById("prodMaterial").value = p.material || "";
+
+  formImages = [...(p.gallery && p.gallery.length ? p.gallery : [p.img].filter(Boolean))];
+  formSizeChart = (p.sizeChart || []).map((r) => ({ ...r }));
+  if (!formSizeChart.length) {
+    formSizeChart = (p.sizes || ["M"]).map((s) => ({
+      size: s,
+      chest: "—",
+      length: "—",
+      sleeve: "—",
+      height: "—",
+    }));
+  }
+
+  renderFormImages();
+  renderChartEditor();
+  document.getElementById("prodFormCard").scrollIntoView({ behavior: "smooth" });
+}
+
 function renderProductsList() {
   const wrap = document.getElementById("adminProductsList");
   if (!cachedProducts.length) {
@@ -212,12 +328,19 @@ function renderProductsList() {
         <img src="${p.img}" alt="${p.title}" />
         <div style="flex:1;min-width:0;">
           <div style="font-weight:800;font-size:0.9rem;">${p.title}</div>
-          <div style="font-size:0.78rem;color:var(--muted);">${p.category} · ${formatPrice(p.price)} · ${(p.gallery || []).length} фото</div>
+          <div style="font-size:0.78rem;color:var(--muted);">
+            ${formatPrice(p.price)} · Размеры: ${(p.sizes || []).join(", ")} · ${(p.gallery || []).length} фото
+          </div>
         </div>
-        <button class="btn btn-outline btn-sm del-prod-btn" data-id="${p.id}">🗑</button>
+        <button class="btn btn-outline btn-sm edit-prod-btn" data-id="${p.id}" title="Редактировать">✏️</button>
+        <button class="btn btn-outline btn-sm del-prod-btn" data-id="${p.id}" title="Удалить">🗑</button>
       </div>`
     )
     .join("");
+
+  wrap.querySelectorAll(".edit-prod-btn").forEach((btn) => {
+    btn.addEventListener("click", () => loadProductForEdit(btn.dataset.id));
+  });
 
   wrap.querySelectorAll(".del-prod-btn").forEach((btn) => {
     btn.addEventListener("click", async () => {
@@ -251,34 +374,47 @@ document.addEventListener("DOMContentLoaded", async () => {
   await loadSettings();
   renderOrdersUI();
   renderProductsList();
+  renderChartEditor();
 
   document.getElementById("modeOrdersBtn").addEventListener("click", () => switchMode("orders"));
   document.getElementById("modeProductsBtn").addEventListener("click", () => switchMode("products"));
   document.getElementById("modeSettingsBtn").addEventListener("click", () => switchMode("settings"));
+  document.getElementById("cancelEditBtn").addEventListener("click", resetProductForm);
+
+  document.getElementById("addChartRowBtn").addEventListener("click", () => {
+    formSizeChart.push({ size: "", chest: "", length: "", sleeve: "", height: "" });
+    renderChartEditor();
+  });
+
+  document.getElementById("syncChartBtn").addEventListener("click", () => {
+    const sizes = document
+      .getElementById("prodSizes")
+      .value.split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    formSizeChart = sizes.map((s) => {
+      const existing = formSizeChart.find((r) => r.size === s);
+      return existing || { size: s, chest: "—", length: "—", sleeve: "—", height: "—" };
+    });
+    renderChartEditor();
+  });
 
   document.getElementById("adminSearch").addEventListener("input", (e) => {
     searchQ = e.target.value.trim().toLowerCase();
     renderOrdersUI();
   });
 
-  // Handle multi-photo upload preview & base64 conversion
   document.getElementById("prodImages").addEventListener("change", async (e) => {
     const files = Array.from(e.target.files || []);
-    uploadedImagesB64 = [];
-    const grid = document.getElementById("prodPreviewGrid");
-    grid.innerHTML = "";
-
     for (const file of files) {
       const b64 = await new Promise((resolve) => {
         const reader = new FileReader();
         reader.onload = () => resolve(reader.result);
         reader.readAsDataURL(file);
       });
-      uploadedImagesB64.push(b64);
-      const img = document.createElement("img");
-      img.src = b64;
-      grid.appendChild(img);
+      formImages.push(b64);
     }
+    renderFormImages();
   });
 
   document.getElementById("saveProdBtn").addEventListener("click", async () => {
@@ -289,6 +425,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
 
+    const cleanChart = formSizeChart.filter((r) => String(r.size || "").trim() !== "");
     const payload = {
       title,
       category: document.getElementById("prodCategory").value,
@@ -297,28 +434,29 @@ document.addEventListener("DOMContentLoaded", async () => {
       sizes: document.getElementById("prodSizes").value,
       desc: document.getElementById("prodDesc").value.trim(),
       material: document.getElementById("prodMaterial").value.trim(),
-      images: uploadedImagesB64,
+      sizeChart: cleanChart,
+      images: formImages,
     };
 
-    const res = await fetch("/api/products", {
-      method: "POST",
+    const url = editingProductId
+      ? `/api/products/${encodeURIComponent(editingProductId)}`
+      : "/api/products";
+    const method = editingProductId ? "PATCH" : "POST";
+
+    const res = await fetch(url, {
+      method,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
 
     if (res.ok) {
-      document.getElementById("prodTitle").value = "";
-      document.getElementById("prodPrice").value = "";
-      document.getElementById("prodDesc").value = "";
-      document.getElementById("prodMaterial").value = "";
-      document.getElementById("prodImages").value = "";
-      document.getElementById("prodPreviewGrid").innerHTML = "";
-      uploadedImagesB64 = [];
+      const wasEdit = Boolean(editingProductId);
+      resetProductForm();
       await fetchProducts();
       renderProductsList();
-      alert("Товар добавлен в магазин!");
+      alert(wasEdit ? "Изменения сохранены!" : "Товар добавлен в магазин!");
     } else {
-      alert("Ошибка при добавлении товара");
+      alert("Ошибка при сохранении товара");
     }
   });
 

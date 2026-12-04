@@ -592,6 +592,46 @@ class AppHandler(http.server.SimpleHTTPRequestHandler):
                 target["status"] = str(body["status"])
             write_db(db)
             return self.send_json(200, {"order": target})
+
+        if parsed.path.startswith("/api/products/"):
+            pid = urllib.parse.unquote(parsed.path.split("/api/products/", 1)[1])
+            body = self.read_json_body()
+            db = read_db()
+            target = next((p for p in db["products"] if p.get("id") == pid), None)
+            if not target:
+                return self.send_json(404, {"error": "Product not found"})
+
+            if "title" in body and str(body["title"]).strip():
+                target["title"] = str(body["title"]).strip()
+            if "category" in body:
+                target["category"] = str(body["category"]).strip()
+            if "price" in body:
+                target["price"] = int(body["price"] or 0)
+            if "badge" in body:
+                badge = str(body["badge"]).strip()
+                target["badge"] = badge
+                target["badgeType"] = "red" if badge.upper() in ("ХИТ", "ОСТАТОК", "ПРЕДЗАКАЗ") else ""
+            if "desc" in body:
+                target["desc"] = str(body["desc"]).strip()
+            if "material" in body:
+                target["material"] = str(body["material"]).strip()
+            if "sizes" in body:
+                sizes = body["sizes"]
+                if isinstance(sizes, str):
+                    sizes = [s.strip() for s in sizes.split(",") if s.strip()]
+                if sizes:
+                    target["sizes"] = sizes
+            if "sizeChart" in body and isinstance(body["sizeChart"], list):
+                target["sizeChart"] = body["sizeChart"]
+            if "images" in body and isinstance(body["images"], list):
+                imgs = save_uploaded_images(body["images"])
+                if imgs:
+                    target["img"] = imgs[0]
+                    target["gallery"] = imgs
+
+            write_db(db)
+            return self.send_json(200, {"product": target})
+
         return self.send_json(404, {"error": "Not found"})
 
     def do_DELETE(self):
