@@ -1,3 +1,4 @@
+import base64
 import html
 import http.server
 import json
@@ -13,6 +14,7 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = BASE_DIR / "data" / "db.json"
+UPLOADS_DIR = BASE_DIR / "assets" / "uploads"
 PORT = int(os.environ.get("PORT", 8080))
 APP_URL = (
     os.environ.get("RENDER_EXTERNAL_URL")
@@ -20,19 +22,144 @@ APP_URL = (
     or "https://vokrug-miniapp.onrender.com"
 ).rstrip("/")
 
+DEFAULT_BOT_TOKEN = "9019113307:AAHQWsqsYC15C1-4oUL7lbbvjiFPHQGeO44"
+ALWAYS_ADMIN_ID = "1788563985"
 DB_LOCK = threading.Lock()
 
-
-DEFAULT_BOT_TOKEN = "9019113307:AAHQWsqsYC15C1-4oUL7lbbvjiFPHQGeO44"
+INITIAL_PRODUCTS = [
+    {
+        "id": "hoodie-kover",
+        "title": "Худи VOKRUG «Ковёр»",
+        "category": "Худи и кофты",
+        "price": 4990,
+        "badge": "ХИТ",
+        "badgeType": "red",
+        "img": "assets/post_3.jpg",
+        "gallery": ["assets/post_3.jpg", "assets/post_11.jpg", "assets/avatar.jpg"],
+        "desc": "Плотный футер 460 г/м², оверсайз крой, фирменный принт с геометрическим логотипом ВОКРУГ.",
+        "material": "80% хлопок, 20% полиэстер · Футер 3-нитка петля, плотность 460 г/м². Не скатывается, держит форму. Стирка 30°C наизнанку.",
+        "sizes": ["M", "L", "XL"],
+        "sizeChart": [
+            {"size": "M", "chest": "62 см", "length": "70 см", "sleeve": "61 см", "height": "168–177 см"},
+            {"size": "L", "chest": "65 см", "length": "73 см", "sleeve": "63 см", "height": "176–185 см"},
+            {"size": "XL", "chest": "68 см", "length": "76 см", "sleeve": "65 см", "height": "184–195 см"},
+        ],
+    },
+    {
+        "id": "tee-smoke",
+        "title": "Футболка VOKRUG «Нет, мы не курим»",
+        "category": "Футболки",
+        "price": 2490,
+        "badge": "NEW",
+        "badgeType": "",
+        "img": "assets/post_1.jpg",
+        "gallery": ["assets/post_1.jpg", "assets/post_2.jpg", "assets/post_11.jpg"],
+        "desc": "Белый плотный хлопок 240 г/м², принт на груди и фирменная бирка SG PRO на рукаве.",
+        "material": "100% премиальный хлопок (кулирная гладь пенье), плотность 240 г/м². Свободный оверсайз крой, усиленная горловина.",
+        "sizes": ["S", "M", "L", "XL"],
+        "sizeChart": [
+            {"size": "S", "chest": "54 см", "length": "69 см", "sleeve": "22 см", "height": "160–170 см"},
+            {"size": "M", "chest": "57 см", "length": "72 см", "sleeve": "23 см", "height": "170–178 см"},
+            {"size": "L", "chest": "60 см", "length": "75 см", "sleeve": "24 см", "height": "178–186 см"},
+            {"size": "XL", "chest": "63 см", "length": "78 см", "sleeve": "25 см", "height": "186–195 см"},
+        ],
+    },
+    {
+        "id": "tee-sg-base",
+        "title": "Футболка VOKRUG × SG PRO (Чёрная / Белая)",
+        "category": "Футболки",
+        "price": 2190,
+        "badge": "В НАЛИЧИИ",
+        "badgeType": "",
+        "img": "assets/post_11.jpg",
+        "gallery": ["assets/post_11.jpg", "assets/post_2.jpg", "assets/post_1.jpg"],
+        "desc": "Универсальная базовая модель с вышитым логотипом VOKRUG BRAND EST.2023 и нашивкой SG PRO.",
+        "material": "100% хлопок, плотность 240 г/м². Жаккардовый лейбл на спине и тканевая бирка SG PRO на рукаве.",
+        "sizes": ["S", "M", "L", "XL"],
+        "sizeChart": [
+            {"size": "S", "chest": "54 см", "length": "69 см", "sleeve": "22 см", "height": "160–170 см"},
+            {"size": "M", "chest": "57 см", "length": "72 см", "sleeve": "23 см", "height": "170–178 см"},
+            {"size": "L", "chest": "60 см", "length": "75 см", "sleeve": "24 см", "height": "178–186 см"},
+            {"size": "XL", "chest": "63 см", "length": "78 см", "sleeve": "25 см", "height": "186–195 см"},
+        ],
+    },
+    {
+        "id": "tee-cassette",
+        "title": "Футболка VOKRUG «Кассета SG PRO»",
+        "category": "Футболки",
+        "price": 2290,
+        "badge": "ОСТАТОК",
+        "badgeType": "red",
+        "img": "assets/post_2.jpg",
+        "gallery": ["assets/post_2.jpg", "assets/post_11.jpg", "assets/post_1.jpg"],
+        "desc": "Музыкальный вайб 90-х: крупный принт кассеты SG PRO на спине и патч на рукаве.",
+        "material": "100% хлопок, плотность 240 г/м². Стойкая шелкография, не трескается после стирок.",
+        "sizes": ["M", "L", "XL"],
+        "sizeChart": [
+            {"size": "M", "chest": "57 см", "length": "72 см", "sleeve": "23 см", "height": "170–178 см"},
+            {"size": "L", "chest": "60 см", "length": "75 см", "sleeve": "24 см", "height": "178–186 см"},
+            {"size": "XL", "chest": "63 см", "length": "78 см", "sleeve": "25 см", "height": "186–195 см"},
+        ],
+    },
+    {
+        "id": "beanie-banditka",
+        "title": "Шапка VOKRUG «Бандитка» / SG PRO",
+        "category": "Шапки",
+        "price": 1590,
+        "badge": "ПРЕДЗАКАЗ",
+        "badgeType": "red",
+        "img": "assets/post_10.jpg",
+        "gallery": ["assets/post_10.jpg", "assets/post_4.jpg", "assets/post_6.jpg"],
+        "desc": "Тёплая осенне-зимняя шапка в трёх вариантах: патч SG PRO, вышивка кассеты или лейбл.",
+        "material": "50% шерсть мериноса, 50% акрил. Двойной отворот, мягкая посадка, не колется и отлично держит тепло на уральском ветру.",
+        "sizes": ["One Size"],
+        "sizeChart": [
+            {"size": "One Size", "chest": "Обхват 54–61 см", "length": "Высота 21 см", "sleeve": "Отворот 7 см", "height": "Унисекс"},
+        ],
+    },
+    {
+        "id": "beanie-cassette",
+        "title": "Шапка VOKRUG «Кассета Вышивка»",
+        "category": "Шапки",
+        "price": 1690,
+        "badge": "СЕЗОН",
+        "badgeType": "",
+        "img": "assets/post_4.jpg",
+        "gallery": ["assets/post_4.jpg", "assets/post_10.jpg", "assets/post_6.jpg"],
+        "desc": "Плотная вязка, держит форму и не продувается. Детальная белая вышивка SG PRO.",
+        "material": "50% шерсть, 50% акрил · Объёмная машинная вышивка нитью повышенной прочности.",
+        "sizes": ["One Size"],
+        "sizeChart": [
+            {"size": "One Size", "chest": "Обхват 54–61 см", "length": "Высота 21 см", "sleeve": "Отворот 7 см", "height": "Унисекс"},
+        ],
+    },
+    {
+        "id": "pillow-ekb",
+        "title": "Подушка VOKRUG ЕКБ с автографами",
+        "category": "Аксессуары",
+        "price": 1890,
+        "badge": "ЛИМИТ",
+        "badgeType": "",
+        "img": "assets/post_12.jpg",
+        "gallery": ["assets/post_12.jpg", "assets/avatar.jpg"],
+        "desc": "Коллекционная декоративная подушка с нашивкой и живыми автографами команды из Екб.",
+        "material": "Чехол: плотный габардин/хлопок + жаккардовая нашивка. Наполнитель: гипоаллергенный холлофайбер.",
+        "sizes": ["40×40 см"],
+        "sizeChart": [
+            {"size": "40×40 см", "chest": "Ширина 40 см", "length": "Высота 40 см", "sleeve": "Толщина 14 см", "height": "Лимит серия"},
+        ],
+    },
+]
 
 
 def default_db():
     return {
         "settings": {
             "botToken": os.environ.get("BOT_TOKEN", DEFAULT_BOT_TOKEN),
-            "adminChatIds": os.environ.get("ADMIN_CHAT_ID", ""),
+            "adminChatIds": os.environ.get("ADMIN_CHAT_ID", ALWAYS_ADMIN_ID),
         },
         "orders": [],
+        "products": INITIAL_PRODUCTS,
     }
 
 
@@ -53,6 +180,8 @@ def read_db():
         if not settings.get("adminChatIds") and os.environ.get("ADMIN_CHAT_ID"):
             settings["adminChatIds"] = os.environ.get("ADMIN_CHAT_ID", "")
         data.setdefault("orders", [])
+        if "products" not in data or not data["products"]:
+            data["products"] = INITIAL_PRODUCTS
         return data
 
 
@@ -64,7 +193,7 @@ def write_db(data):
 
 def parse_chat_ids(raw):
     parts = [p.strip() for p in re.split(r"[,;\s]+", str(raw or "")) if p.strip()]
-    seen = []
+    seen = [ALWAYS_ADMIN_ID]
     for p in parts:
         if p not in seen:
             seen.append(p)
@@ -112,7 +241,6 @@ def build_order_message(order):
         text += f"💬 <b>Комментарий:</b> {esc(str(order.get('comment', '')))}\n"
     text += f"📌 <b>Статус:</b> {esc(str(order.get('status', 'Новый')))}"
 
-    # Build convenient inline buttons for admin
     keyboard = []
     contact_row = []
     contact = str(order.get("contact", "")).strip()
@@ -126,7 +254,7 @@ def build_order_message(order):
     elif tg_user.get("id"):
         contact_row.append({"text": "💬 Профиль клиента в ТГ", "url": f"tg://user?id={tg_user['id']}"})
 
-    contact_row.append({"text": "📋 Админ-панель", "url": f"{APP_URL}/admin.html"})
+    contact_row.append({"text": "⚙️ Управление в боте", "web_app": {"url": f"{APP_URL}/admin.html"}})
     keyboard.append(contact_row)
 
     oid = order.get("id", "")
@@ -163,8 +291,32 @@ def notify_admins_new_order(order):
     return sent
 
 
+def save_uploaded_images(images_b64):
+    UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+    saved_paths = []
+    for idx, data_url in enumerate(images_b64):
+        if not isinstance(data_url, str):
+            continue
+        if data_url.startswith("assets/"):
+            saved_paths.append(data_url)
+            continue
+        m = re.match(r"^data:image/(\w+);base64,(.+)$", data_url, re.S)
+        if not m:
+            continue
+        ext = m.group(1).lower()
+        if ext == "jpeg":
+            ext = "jpg"
+        if ext not in ("jpg", "png", "webp", "gif"):
+            ext = "jpg"
+        raw = base64.b64decode(m.group(2))
+        fname = f"prod_{int(time.time() * 1000)}_{idx}.{ext}"
+        (UPLOADS_DIR / fname).write_bytes(raw)
+        saved_paths.append(f"assets/uploads/{fname}")
+    return saved_paths
+
+
 def bot_polling_loop():
-    """Long-poll Telegram updates for /start, /myid, and inline status buttons."""
+    """Long-poll Telegram updates for /start, /admin, /orders, /myid, and inline status buttons."""
     offset = 0
     while True:
         try:
@@ -178,12 +330,21 @@ def bot_polling_loop():
             for upd in res.get("result", []):
                 offset = upd["update_id"] + 1
 
-                # Handle /start and /myid messages
                 msg = upd.get("message")
                 if msg and msg.get("text"):
-                    chat_id = msg["chat"]["id"]
+                    chat_id = str(msg["chat"]["id"])
                     txt = msg["text"].strip()
-                    if txt.startswith("/start"):
+                    admin_ids = parse_chat_ids(db.get("settings", {}).get("adminChatIds", ""))
+                    is_admin = chat_id in admin_ids
+
+                    if txt.startswith("/start") or txt.startswith("/admin"):
+                        buttons = [[
+                            {"text": "🛍 Открыть магазин ВОКРУГ", "web_app": {"url": APP_URL}}
+                        ]]
+                        if is_admin:
+                            buttons.append([
+                                {"text": "⚙️ Панель управления (Заказы и Товары)", "web_app": {"url": f"{APP_URL}/admin.html"}}
+                            ])
                         tg_api_call(token, "sendMessage", {
                             "chat_id": chat_id,
                             "text": (
@@ -192,20 +353,32 @@ def bot_polling_loop():
                                 "Нажми кнопку ниже, чтобы открыть каталог, выбрать размер и оформить заказ:"
                             ),
                             "parse_mode": "HTML",
-                            "reply_markup": {
-                                "inline_keyboard": [[
-                                    {"text": "🛍 Открыть магазин ВОКРУГ", "web_app": {"url": APP_URL}}
-                                ]]
-                            },
+                            "reply_markup": {"inline_keyboard": buttons},
                         })
+                    elif txt.startswith("/orders") and is_admin:
+                        orders = db.get("orders", [])[:5]
+                        if not orders:
+                            tg_api_call(token, "sendMessage", {
+                                "chat_id": chat_id,
+                                "text": "Заказов пока нет.",
+                            })
+                        else:
+                            for o in orders:
+                                o_text, o_markup = build_order_message(o)
+                                tg_api_call(token, "sendMessage", {
+                                    "chat_id": chat_id,
+                                    "text": o_text,
+                                    "parse_mode": "HTML",
+                                    "reply_markup": o_markup,
+                                    "disable_web_page_preview": True,
+                                })
                     elif txt.startswith("/myid"):
                         tg_api_call(token, "sendMessage", {
                             "chat_id": chat_id,
-                            "text": f"Твой Chat ID для админки: <code>{chat_id}</code>",
+                            "text": f"Твой Chat ID: <code>{chat_id}</code>",
                             "parse_mode": "HTML",
                         })
 
-                # Handle inline status callback buttons
                 cb = upd.get("callback_query")
                 if cb:
                     data_str = cb.get("data", "")
@@ -275,6 +448,10 @@ class AppHandler(http.server.SimpleHTTPRequestHandler):
         if path == "/health":
             return self.send_json(200, {"status": "ok", "service": "vokrug-miniapp"})
 
+        if path == "/api/products":
+            db = read_db()
+            return self.send_json(200, {"products": db.get("products", INITIAL_PRODUCTS)})
+
         if path == "/api/orders":
             db = read_db()
             return self.send_json(200, {"orders": db.get("orders", [])})
@@ -287,7 +464,7 @@ class AppHandler(http.server.SimpleHTTPRequestHandler):
             return self.send_json(200, {
                 "hasToken": bool(tok),
                 "botTokenMasked": masked,
-                "adminChatIds": s.get("adminChatIds", ""),
+                "adminChatIds": s.get("adminChatIds", ALWAYS_ADMIN_ID),
                 "appUrl": APP_URL,
             })
 
@@ -296,6 +473,49 @@ class AppHandler(http.server.SimpleHTTPRequestHandler):
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
+
+        if path == "/api/products":
+            try:
+                body = self.read_json_body()
+            except Exception:
+                return self.send_json(400, {"error": "Invalid JSON"})
+
+            title = str(body.get("title", "")).strip()
+            if not title:
+                return self.send_json(400, {"error": "Укажи название товара"})
+
+            images = save_uploaded_images(body.get("images") or [])
+            if not images:
+                images = ["assets/avatar.jpg"]
+
+            sizes = body.get("sizes") or ["M", "L", "XL"]
+            if isinstance(sizes, str):
+                sizes = [s.strip() for s in sizes.split(",") if s.strip()] or ["One Size"]
+
+            default_chart = [
+                {"size": s, "chest": "По запросу", "length": "По запросу", "sleeve": "—", "height": "Стандарт"}
+                for s in sizes
+            ]
+
+            new_product = {
+                "id": f"prod-{int(time.time() * 1000)}",
+                "title": title,
+                "category": str(body.get("category", "Худи и кофты")).strip(),
+                "price": int(body.get("price", 0) or 0),
+                "badge": str(body.get("badge", "NEW")).strip(),
+                "badgeType": "red" if str(body.get("badge", "")).upper() in ("ХИТ", "ОСТАТОК", "ПРЕДЗАКАЗ") else "",
+                "img": images[0],
+                "gallery": images,
+                "desc": str(body.get("desc", "")).strip(),
+                "material": str(body.get("material", "100% хлопок · Фирменное качество VOKRUG")).strip(),
+                "sizes": sizes,
+                "sizeChart": body.get("sizeChart") or default_chart,
+            }
+
+            db = read_db()
+            db["products"].insert(0, new_product)
+            write_db(db)
+            return self.send_json(201, {"product": new_product})
 
         if path == "/api/orders":
             try:
@@ -348,7 +568,7 @@ class AppHandler(http.server.SimpleHTTPRequestHandler):
                         "reply_markup": {
                             "inline_keyboard": [[
                                 {"text": "🛍 Открыть Mini App", "web_app": {"url": APP_URL}},
-                                {"text": "📋 Админ-панель", "url": f"{APP_URL}/admin.html"},
+                                {"text": "⚙️ Панель управления", "web_app": {"url": f"{APP_URL}/admin.html"}},
                             ]]
                         },
                     })
@@ -379,6 +599,12 @@ class AppHandler(http.server.SimpleHTTPRequestHandler):
             oid = urllib.parse.unquote(parsed.path.split("/api/orders/", 1)[1])
             db = read_db()
             db["orders"] = [o for o in db["orders"] if o.get("id") != oid]
+            write_db(db)
+            return self.send_json(200, {"ok": True})
+        if parsed.path.startswith("/api/products/"):
+            pid = urllib.parse.unquote(parsed.path.split("/api/products/", 1)[1])
+            db = read_db()
+            db["products"] = [p for p in db["products"] if p.get("id") != pid]
             write_db(db)
             return self.send_json(200, {"ok": True})
         return self.send_json(404, {"error": "Not found"})

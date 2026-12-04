@@ -699,22 +699,37 @@ button, input, select, textarea {
   pointer-events: none;
 }
 
-/* Product Detail Modal */
+/* Product Detail Modal — Fullscreen on mobile, sticky Add to Cart */
+#productModal {
+  padding: 0;
+  align-items: stretch;
+}
+
 .modal-sheet-lg {
   max-width: 680px;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+}
+
+#productModal .modal-body {
+  flex: 1;
+  padding: 12px 14px;
+  gap: 10px;
+  overflow-y: auto;
 }
 
 .pm-gallery {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .pm-main-img {
   width: 100%;
-  aspect-ratio: 4 / 3;
+  height: 210px;
   object-fit: cover;
-  border-radius: 14px;
+  border-radius: 12px;
   background: #eceef2;
   border: 1px solid var(--border);
 }
@@ -727,14 +742,15 @@ button, input, select, textarea {
 }
 
 .pm-thumb {
-  width: 64px;
-  height: 64px;
-  border-radius: 10px;
+  width: 52px;
+  height: 52px;
+  border-radius: 8px;
   object-fit: cover;
   border: 2px solid transparent;
   cursor: pointer;
   opacity: 0.72;
   transition: all 0.15s var(--ease);
+  flex-shrink: 0;
 }
 
 .pm-thumb.active {
@@ -746,15 +762,60 @@ button, input, select, textarea {
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 12px;
-  font-size: 0.84rem;
+  padding: 10px 12px;
+  font-size: 0.8rem;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 
 .pm-specs-box strong {
   color: var(--ink);
+}
+
+.pm-sticky-footer {
+  border-top: 1px solid var(--border);
+  padding: 12px 14px;
+  background: var(--white);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+@media (min-width: 640px) {
+  #productModal {
+    padding: 20px;
+    align-items: center;
+  }
+  .modal-sheet-lg {
+    height: auto;
+    max-height: 92dvh;
+    border-radius: 20px;
+  }
+  .pm-main-img {
+    height: 280px;
+  }
+}
+
+@media (max-width: 480px) {
+  .brand-name {
+    font-size: 1rem;
+  }
+  .brand-sub {
+    font-size: 0.68rem;
+  }
+  .header-inner {
+    height: 56px;
+  }
+  .size-chart-table {
+    font-size: 0.7rem;
+  }
+  .size-chart-table th,
+  .size-chart-table td {
+    padding: 5px 3px;
+  }
 }
 
 .size-chart-wrap {

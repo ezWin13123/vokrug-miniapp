@@ -1,4 +1,4 @@
-const PRODUCTS = [
+let PRODUCTS = [
   {
     id: "hoodie-kover",
     title: "Худи VOKRUG «Ковёр»",
@@ -339,11 +339,11 @@ function openProductModal(productId) {
           <tbody>${chartRows}</tbody>
         </table>
       </div>
+    `;
 
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:6px;">
-        <span class="font-display" style="font-size:1.5rem;">${formatPrice(p.price)}</span>
-        <button class="btn btn-red" id="pmAddCartBtn" style="flex:1;">Добавить в корзину (${curS})</button>
-      </div>
+    document.getElementById("productModalFooter").innerHTML = `
+      <span class="font-display" style="font-size:1.45rem;">${formatPrice(p.price)}</span>
+      <button class="btn btn-red" id="pmAddCartBtn" style="flex:1;">В корзину (${curS})</button>
     `;
 
     body.querySelectorAll(".pm-thumb").forEach((thumb) => {
@@ -603,11 +603,25 @@ function submitOrder() {
 }
 
 // Init
+async function loadLiveProducts() {
+  try {
+    const res = await fetch("/api/products");
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data.products) && data.products.length) {
+        PRODUCTS = data.products;
+        renderProducts();
+      }
+    }
+  } catch (_) {}
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   renderTabs();
   renderProducts();
   renderReviews();
   updateCartUI();
+  loadLiveProducts();
 
   document.getElementById("searchInput").addEventListener("input", (e) => {
     searchQuery = e.target.value.trim().toLowerCase();

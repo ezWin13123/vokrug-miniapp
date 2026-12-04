@@ -3,6 +3,14 @@ const STATUSES = ["Все", "Новый", "В работе", "Отправлен
 let activeStatus = "Все";
 let searchQ = "";
 let cachedOrders = [];
+let cachedProducts = [];
+let uploadedImagesB64 = [];
+
+const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+if (tg) {
+  tg.ready();
+  tg.expand();
+}
 
 async function fetchOrders() {
   try {
@@ -18,13 +26,25 @@ async function fetchOrders() {
   return cachedOrders;
 }
 
+async function fetchProducts() {
+  try {
+    const res = await fetch("/api/products");
+    if (res.ok) {
+      const data = await res.json();
+      cachedProducts = data.products || [];
+      return cachedProducts;
+    }
+  } catch (_) {}
+  return cachedProducts;
+}
+
 async function loadSettings() {
   try {
     const res = await fetch("/api/settings");
     if (!res.ok) return;
     const s = await res.json();
     const badge = document.getElementById("tgStatusBadge");
-    if (s.hasToken && s.adminChatIds) {
+    if (s.hasToken) {
       badge.textContent = "Подключён";
       badge.className = "status-badge st-Выполнен";
     } else {
@@ -41,7 +61,7 @@ async function loadSettings() {
 }
 
 function formatPrice(num) {
-  return num.toLocaleString("ru-RU") + " ₽";
+  return Number(num || 0).toLocaleString("ru-RU") + " ₽";
 }
 
 function renderStats(orders) {
@@ -61,11 +81,11 @@ function renderStats(orders) {
       <div class="stat-val" style="color:var(--red);">${newCount}</div>
     </div>
     <div class="stat-card">
-      <div class="stat-label">В работе / Доставке</div>
+      <div class="stat-label">В работе</div>
       <div class="stat-val" style="color:#c2410c;">${workCount}</div>
     </div>
     <div class="stat-card">
-      <div class="stat-label">Сумма активных</div>
+      <div class="stat-label">Сумма</div>
       <div class="stat-val" style="color:var(--emerald);">${formatPrice(doneSum)}</div>
     </div>
   `;
@@ -81,7 +101,7 @@ function renderStatusTabs() {
   wrap.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       activeStatus = btn.dataset.status;
-      renderUI();
+      renderOrdersUI();
     });
   });
 }
@@ -96,7 +116,7 @@ function renderOrders(orders) {
   });
 
   if (!filtered.length) {
-    list.innerHTML = `<div style="text-align:center;padding:40px 12px;color:var(--muted);font-weight:700;">Заказов пока нет — оформи заказ в магазине или нажми «+ Тест-заказ»</div>`;
+    list.innerHTML = `<div style="text-align:center;padding:36px 12px;color:var(--muted);font-weight:700;">Заказов пока нет</div>`;
     return;
   }
 
@@ -123,23 +143,23 @@ function renderOrders(orders) {
       <article class="order-card">
         <div class="order-top">
           <div>
-            <span class="font-display" style="font-size:1.15rem;">${o.id}</span>
-            <span style="font-size:0.8rem;color:var(--muted);margin-left:8px;">${o.createdAt}</span>
+            <span class="font-display" style="font-size:1.1rem;">${o.id}</span>
+            <span style="font-size:0.78rem;color:var(--muted);margin-left:8px;">${o.createdAt}</span>
           </div>
           <span class="status-badge ${stClass}">${o.status}</span>
         </div>
 
-        <div style="display:flex;flex-wrap:wrap;gap:14px;font-size:0.86rem;">
+        <div style="display:flex;flex-wrap:wrap;gap:12px;font-size:0.84rem;">
           <div><strong>Клиент:</strong> ${o.name}</div>
           <div><strong>Контакт:</strong> ${o.contact}</div>
           <div><strong>Доставка:</strong> ${o.delivery}</div>
         </div>
-        ${o.comment ? `<div style="font-size:0.82rem;color:var(--muted);">💬 ${o.comment}</div>` : ""}
+        ${o.comment ? `<div style="font-size:0.8rem;color:var(--muted);">💬 ${o.comment}</div>` : ""}
 
         <div class="order-items">${itemsHtml}</div>
 
         <div class="order-bottom">
-          <div class="font-display" style="font-size:1.3rem;">Итого: ${formatPrice(o.total)}</div>
+          <div class="font-display" style="font-size:1.25rem;">Итого: ${formatPrice(o.total)}</div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
             ${tgBtn}
             <select class="status-select" data-id="${o.id}">${statusOptions}</select>
@@ -163,7 +183,7 @@ function renderOrders(orders) {
       } catch (_) {}
       const target = cachedOrders.find((x) => x.id === id);
       if (target) target.status = status;
-      renderUI();
+      renderOrdersUI();
     });
   });
 
@@ -174,25 +194,132 @@ function renderOrders(orders) {
         await fetch(`/api/orders/${encodeURIComponent(id)}`, { method: "DELETE" });
       } catch (_) {}
       cachedOrders = cachedOrders.filter((x) => x.id !== id);
-      renderUI();
+      renderOrdersUI();
     });
   });
 }
 
-function renderUI() {
+function renderProductsList() {
+  const wrap = document.getElementById("adminProductsList");
+  if (!cachedProducts.length) {
+    wrap.innerHTML = `<div style="text-align:center;padding:30px;color:var(--muted);">Товаров нет</div>`;
+    return;
+  }
+  wrap.innerHTML = cachedProducts
+    .map(
+      (p) => `
+      <div class="admin-prod-row">
+        <img src="${p.img}" alt="${p.title}" />
+        <div style="flex:1;min-width:0;">
+          <div style="font-weight:800;font-size:0.9rem;">${p.title}</div>
+          <div style="font-size:0.78rem;color:var(--muted);">${p.category} · ${formatPrice(p.price)} · ${(p.gallery || []).length} фото</div>
+        </div>
+        <button class="btn btn-outline btn-sm del-prod-btn" data-id="${p.id}">🗑</button>
+      </div>`
+    )
+    .join("");
+
+  wrap.querySelectorAll(".del-prod-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const id = btn.dataset.id;
+      await fetch(`/api/products/${encodeURIComponent(id)}`, { method: "DELETE" });
+      await fetchProducts();
+      renderProductsList();
+    });
+  });
+}
+
+function renderOrdersUI() {
   renderStats(cachedOrders);
   renderStatusTabs();
   renderOrders(cachedOrders);
 }
 
+function switchMode(mode) {
+  document.getElementById("ordersSection").style.display = mode === "orders" ? "block" : "none";
+  document.getElementById("productsSection").style.display = mode === "products" ? "block" : "none";
+  document.getElementById("settingsSection").style.display = mode === "settings" ? "block" : "none";
+
+  document.getElementById("modeOrdersBtn").classList.toggle("active", mode === "orders");
+  document.getElementById("modeProductsBtn").classList.toggle("active", mode === "products");
+  document.getElementById("modeSettingsBtn").classList.toggle("active", mode === "settings");
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
   await fetchOrders();
+  await fetchProducts();
   await loadSettings();
-  renderUI();
+  renderOrdersUI();
+  renderProductsList();
+
+  document.getElementById("modeOrdersBtn").addEventListener("click", () => switchMode("orders"));
+  document.getElementById("modeProductsBtn").addEventListener("click", () => switchMode("products"));
+  document.getElementById("modeSettingsBtn").addEventListener("click", () => switchMode("settings"));
 
   document.getElementById("adminSearch").addEventListener("input", (e) => {
     searchQ = e.target.value.trim().toLowerCase();
-    renderUI();
+    renderOrdersUI();
+  });
+
+  // Handle multi-photo upload preview & base64 conversion
+  document.getElementById("prodImages").addEventListener("change", async (e) => {
+    const files = Array.from(e.target.files || []);
+    uploadedImagesB64 = [];
+    const grid = document.getElementById("prodPreviewGrid");
+    grid.innerHTML = "";
+
+    for (const file of files) {
+      const b64 = await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.readAsDataURL(file);
+      });
+      uploadedImagesB64.push(b64);
+      const img = document.createElement("img");
+      img.src = b64;
+      grid.appendChild(img);
+    }
+  });
+
+  document.getElementById("saveProdBtn").addEventListener("click", async () => {
+    const title = document.getElementById("prodTitle").value.trim();
+    const price = Number(document.getElementById("prodPrice").value);
+    if (!title || !price) {
+      alert("Укажи название и цену товара");
+      return;
+    }
+
+    const payload = {
+      title,
+      category: document.getElementById("prodCategory").value,
+      price,
+      badge: document.getElementById("prodBadge").value.trim(),
+      sizes: document.getElementById("prodSizes").value,
+      desc: document.getElementById("prodDesc").value.trim(),
+      material: document.getElementById("prodMaterial").value.trim(),
+      images: uploadedImagesB64,
+    };
+
+    const res = await fetch("/api/products", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+
+    if (res.ok) {
+      document.getElementById("prodTitle").value = "";
+      document.getElementById("prodPrice").value = "";
+      document.getElementById("prodDesc").value = "";
+      document.getElementById("prodMaterial").value = "";
+      document.getElementById("prodImages").value = "";
+      document.getElementById("prodPreviewGrid").innerHTML = "";
+      uploadedImagesB64 = [];
+      await fetchProducts();
+      renderProductsList();
+      alert("Товар добавлен в магазин!");
+    } else {
+      alert("Ошибка при добавлении товара");
+    }
   });
 
   document.getElementById("addDemoBtn").addEventListener("click", async () => {
@@ -206,15 +333,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       items: [{ title: "Худи VOKRUG «Ковёр»", size: "L", qty: 1, price: 4990 }],
       total: 4990,
     };
-    try {
-      await fetch("/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(demo),
-      });
-    } catch (_) {}
+    await fetch("/api/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(demo),
+    });
     await fetchOrders();
-    renderUI();
+    renderOrdersUI();
+    switchMode("orders");
   });
 
   document.getElementById("saveTgBtn").addEventListener("click", async () => {
