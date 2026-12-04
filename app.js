@@ -165,9 +165,6 @@ const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : 
 if (tg) {
   tg.ready();
   tg.expand();
-  if (typeof tg.requestFullscreen === "function") {
-    try { tg.requestFullscreen(); } catch (_) {}
-  }
 }
 
 function saveCart() {
@@ -362,6 +359,10 @@ function openProductModal(productId) {
     document.getElementById("toggleSizeChartBtn").addEventListener("click", () => {
       showSizeChart = !showSizeChart;
       renderModalContent();
+      if (showSizeChart) {
+        const modalBody = document.getElementById("productModalBody");
+        setTimeout(() => { modalBody.scrollTop = modalBody.scrollHeight; }, 30);
+      }
     });
 
     body.querySelectorAll(".pm-thumb").forEach((thumb) => {

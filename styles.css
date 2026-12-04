@@ -723,10 +723,16 @@ button, input, select, textarea {
 }
 
 #productModal .modal-body {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 12px 14px;
   gap: 10px;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+#productModal .modal-body > * {
+  flex-shrink: 0;
 }
 
 .pm-gallery {
@@ -817,6 +823,7 @@ button, input, select, textarea {
   border: 1px solid var(--border);
   border-radius: 12px;
   overflow-x: auto;
+  flex-shrink: 0;
 }
 
 @media (max-width: 480px) {
