@@ -23,10 +23,13 @@ APP_URL = (
 DB_LOCK = threading.Lock()
 
 
+DEFAULT_BOT_TOKEN = "9019113307:AAHQWsqsYC15C1-4oUL7lbbvjiFPHQGeO44"
+
+
 def default_db():
     return {
         "settings": {
-            "botToken": os.environ.get("BOT_TOKEN", ""),
+            "botToken": os.environ.get("BOT_TOKEN", DEFAULT_BOT_TOKEN),
             "adminChatIds": os.environ.get("ADMIN_CHAT_ID", ""),
         },
         "orders": [],
@@ -45,8 +48,8 @@ def read_db():
         except Exception:
             data = default_db()
         settings = data.setdefault("settings", {})
-        if not settings.get("botToken") and os.environ.get("BOT_TOKEN"):
-            settings["botToken"] = os.environ.get("BOT_TOKEN", "")
+        if not settings.get("botToken"):
+            settings["botToken"] = os.environ.get("BOT_TOKEN", DEFAULT_BOT_TOKEN)
         if not settings.get("adminChatIds") and os.environ.get("ADMIN_CHAT_ID"):
             settings["adminChatIds"] = os.environ.get("ADMIN_CHAT_ID", "")
         data.setdefault("orders", [])
