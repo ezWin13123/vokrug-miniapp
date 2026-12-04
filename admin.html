@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Админ-панель · ВОКРУГ (VOKRUG BRAND)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Oswald:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin: 18px 0;
+    }
+    .stat-card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+    }
+    .stat-label {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    .stat-val {
+      font-family: 'Oswald', sans-serif;
+      font-size: 1.7rem;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+    .orders-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-bottom: 40px;
+    }
+    .order-card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .order-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    .status-badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 800;
+    }
+    .st-Новый { background: #fee2e2; color: #b91c1c; }
+    .st-В_работе { background: #ffedd5; color: #c2410c; }
+    .st-Отправлен { background: #dbeafe; color: #1d4ed8; }
+    .st-Выполнен { background: #dcfce7; color: #15803d; }
+    .st-Отменён { background: #f3f4f6; color: #4b5563; }
+
+    .order-items {
+      background: var(--bg);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.84rem;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .order-bottom {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding-top: 4px;
+    }
+    .status-select {
+      padding: 7px 10px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      font-weight: 700;
+      font-size: 0.82rem;
+      background: var(--white);
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="index.html" class="brand">
+        <img src="assets/avatar.jpg" alt="ВОКРУГ" class="brand-logo" />
+        <span>
+          <span class="brand-name">ВОКРУГ · АДМИН-ПАНЕЛЬ</span>
+          <span class="brand-sub">Отслеживание заказов и статусов</span>
+        </span>
+      </a>
+      <div class="header-actions">
+        <button class="btn btn-outline btn-sm" id="addDemoBtn">+ Тест-заказ</button>
+        <a href="index.html" class="btn btn-dark btn-sm">← В магазин</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="stats-grid" id="statsGrid"></div>
+
+    <section class="order-card" style="margin-bottom:16px;">
+      <div class="order-top" style="padding-bottom:8px;">
+        <div>
+          <span class="font-display" style="font-size:1.1rem;">🤖 Уведомления в Telegram (Бот для админов)</span>
+          <div style="font-size:0.78rem;color:var(--muted);">Укажи токен от @BotFather и свой Chat ID (узнать командой <code>/myid</code> у бота)</div>
+        </div>
+        <span id="tgStatusBadge" class="status-badge st-Отменён">Проверка...</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;">
+        <div class="form-group">
+          <label>Bot Token (от @BotFather)</label>
+          <input type="password" id="botTokenInput" placeholder="123456:ABC-DEF..." />
+        </div>
+        <div class="form-group">
+          <label>Admin Chat ID (можно несколько через запятую)</label>
+          <input type="text" id="adminChatInput" placeholder="Например: 123456789" />
+        </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button class="btn btn-dark btn-sm" id="saveTgBtn">Сохранить настройки</button>
+        <button class="btn btn-outline btn-sm" id="testTgBtn">Отправить тест в ТГ</button>
+      </div>
+    </section>
+
+    <div class="controls-bar">
+      <div class="tabs" id="statusTabs"></div>
+      <div class="search-box">
+        <input type="search" id="adminSearch" placeholder="Поиск по №, имени, @username..." />
+      </div>
+    </div>
+
+    <div class="orders-list" id="ordersList"></div>
+  </main>
+
+  <script src="admin.js"></script>
+</body>
+</html>
