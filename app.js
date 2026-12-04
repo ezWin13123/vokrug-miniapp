@@ -165,6 +165,9 @@ const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : 
 if (tg) {
   tg.ready();
   tg.expand();
+  if (typeof tg.requestFullscreen === "function") {
+    try { tg.requestFullscreen(); } catch (_) {}
+  }
 }
 
 function saveCart() {
@@ -275,6 +278,7 @@ function openProductModal(productId) {
 
   const currentSize = selectedSizes[p.id] || p.sizes[0];
   let activeImg = p.gallery[0];
+  let showSizeChart = false;
 
   function renderModalContent() {
     const thumbsHtml = p.gallery
@@ -317,34 +321,48 @@ function openProductModal(productId) {
       </div>
 
       <div>
-        <div style="font-size:0.8rem;font-weight:800;margin-bottom:6px;">Выбери размер:</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+          <span style="font-size:0.82rem;font-weight:800;">Выбери размер:</span>
+          <button type="button" class="btn btn-outline btn-sm" id="toggleSizeChartBtn">
+            ${showSizeChart ? "Скрыть сетку ▲" : "📏 Размерная сетка ▼"}
+          </button>
+        </div>
         <div class="sizes-row">${sizePills}</div>
       </div>
 
-      <div class="size-chart-wrap">
-        <div class="size-chart-title">
-          <span>📏 Размерная сетка (замеры изделия)</span>
-          <span>Выбран: ${curS}</span>
-        </div>
-        <table class="size-chart-table">
-          <thead>
-            <tr>
-              <th>Размер</th>
-              <th>Грудь / Ширина</th>
-              <th>Длина</th>
-              <th>Рукав / Деталь</th>
-              <th>Рост / Посадка</th>
-            </tr>
-          </thead>
-          <tbody>${chartRows}</tbody>
-        </table>
-      </div>
+      ${
+        showSizeChart
+          ? `<div class="size-chart-wrap">
+              <div class="size-chart-title">
+                <span>📏 Замеры изделия</span>
+                <span>Выбран: ${curS}</span>
+              </div>
+              <table class="size-chart-table">
+                <thead>
+                  <tr>
+                    <th>Размер</th>
+                    <th>Грудь</th>
+                    <th>Длина</th>
+                    <th>Рукав</th>
+                    <th>Рост</th>
+                  </tr>
+                </thead>
+                <tbody>${chartRows}</tbody>
+              </table>
+            </div>`
+          : ""
+      }
     `;
 
     document.getElementById("productModalFooter").innerHTML = `
       <span class="font-display" style="font-size:1.45rem;">${formatPrice(p.price)}</span>
       <button class="btn btn-red" id="pmAddCartBtn" style="flex:1;">В корзину (${curS})</button>
     `;
+
+    document.getElementById("toggleSizeChartBtn").addEventListener("click", () => {
+      showSizeChart = !showSizeChart;
+      renderModalContent();
+    });
 
     body.querySelectorAll(".pm-thumb").forEach((thumb) => {
       thumb.addEventListener("click", () => {

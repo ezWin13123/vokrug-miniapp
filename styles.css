@@ -93,45 +93,55 @@ button, input, select, textarea {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  height: 64px;
+  gap: 8px;
+  min-height: 58px;
+  padding: 6px 0;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  min-width: 0;
 }
 
 .brand-logo {
-  width: 42px;
-  height: 42px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   object-fit: cover;
   border: 1.5px solid var(--ink);
   background: #fff;
+  flex-shrink: 0;
 }
 
 .brand-name {
   display: block;
   font-family: 'Oswald', sans-serif;
-  font-size: 1.15rem;
+  font-size: 1.02rem;
   font-weight: 700;
   line-height: 1.1;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
 }
 
 .brand-sub {
   display: block;
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   color: var(--muted);
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.header-actions .btn {
+  white-space: nowrap;
 }
 
 /* Buttons */
@@ -727,9 +737,13 @@ button, input, select, textarea {
 
 .pm-main-img {
   width: 100%;
-  height: 210px;
+  max-width: 340px;
+  aspect-ratio: 1 / 1;
+  height: auto;
+  margin: 0 auto;
+  display: block;
   object-fit: cover;
-  border-radius: 12px;
+  border-radius: 14px;
   background: #eceef2;
   border: 1px solid var(--border);
 }
@@ -795,8 +809,14 @@ button, input, select, textarea {
     border-radius: 20px;
   }
   .pm-main-img {
-    height: 280px;
+    max-width: 360px;
   }
+}
+
+.size-chart-wrap {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow-x: auto;
 }
 
 @media (max-width: 480px) {

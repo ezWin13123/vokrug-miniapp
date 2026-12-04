@@ -338,9 +338,10 @@ def bot_polling_loop():
                     is_admin = chat_id in admin_ids
 
                     if txt.startswith("/start") or txt.startswith("/admin"):
-                        buttons = [[
-                            {"text": "🛍 Открыть магазин ВОКРУГ", "web_app": {"url": APP_URL}}
-                        ]]
+                        buttons = [
+                            [{"text": "🛍 Открыть магазин ВОКРУГ", "web_app": {"url": APP_URL}}],
+                            [{"text": "🌐 Открыть на весь экран (для ПК)", "url": APP_URL}],
+                        ]
                         if is_admin:
                             buttons.append([
                                 {"text": "⚙️ Панель управления (Заказы и Товары)", "web_app": {"url": f"{APP_URL}/admin.html"}}
